@@ -1,0 +1,6 @@
+pandas
+numpy
+lightgbm
+pulp[cbc]>=4
+matplotlib
+holidays
