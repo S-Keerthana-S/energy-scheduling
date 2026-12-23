@@ -87,10 +87,19 @@ def milp_schedule(jobs, prices):
             if len(running) > 1:
                 problem += pulp.lpSum(running) <= 1
 
-    result = problem.solve(pulp.COIN_CMD(msg=False, gapRel=0))   # CBC solver, gap 0 = exact optimum
-    # With gap 0, CBC's "optimal within gap tolerance" (GapLimit) means a gap of ~1e-12: optimal.
-    if result.status not in (pulp.LpSolveStatus.Optimal, pulp.LpSolveStatus.GapLimit):
-        raise RuntimeError(f"MILP not optimal: {result.status}")
+        if hasattr(pulp, "PULP_CBC_CMD"):
+        # PuLP 3.x: bundled CBC solver, solve() returns an int status (1 = optimal)
+            problem.solve(pulp.PULP_CBC_CMD(msg=False, gapRel=0))
+            optimal = pulp.LpStatus[problem.status] == "Optimal"
+            status = pulp.LpStatus[problem.status]
+        else:
+            # PuLP 4.x (needs Python 3.12+): solve() returns a result object
+            result = problem.solve(pulp.COIN_CMD(msg=False, gapRel=0))
+            # With gap 0, CBC's "optimal within gap tolerance" (GapLimit) means a gap of ~1e-12: optimal.
+            optimal = result.status in (pulp.LpSolveStatus.Optimal, pulp.LpSolveStatus.GapLimit)
+            status = result.status
+        if not optimal:
+            raise RuntimeError(f"MILP not optimal: {status}")
     return [next(t for t in possible_starts(job) if x[j, t].value() > 0.5)
             for j, job in enumerate(jobs)]
 
